@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>역사 인물 타자 연습</title>
+  <style>
+    body {
+      font-family: "Noto Sans KR", sans-serif;
+      text-align: center;
+      padding: 30px;
+      background: #f9f9f9;
+    }
+    #word {
+      font-size: 2em;
+      margin: 20px;
+      font-weight: bold;
+      color: #333;
+    }
+    input, select, button {
+      font-size: 1.2em;
+      padding: 8px;
+      margin: 5px;
+    }
+    #result, #timer {
+      margin-top: 15px;
+      font-size: 1.1em;
+    }
+    #scoreboard {
+      margin-top: 30px;
+      font-size: 1em;
+      text-align: left;
+      display: inline-block;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+    }
+    th, td {
+      border: 1px solid #aaa;
+      padding: 5px 10px;
+      text-align: center;
+    }
+    .first { background-color: gold; font-weight: bold; }
+    .second { background-color: silver; font-weight: bold; }
+    .third { background-color: #cd7f32; font-weight: bold; }
+    #controls {
+      margin: 20px 0;
+    }
+    #settings {
+      margin-bottom: 20px;
+    }
+  </style>
+</head>
+<body>
+  <h1>역사 인물 타자 연습</h1>
+  <p>화면에 보이는 역사 인물 이름을 정확히 입력하세요!</p>
+
+  <div id="settings">
+    <label>게임 시간(초): </label>
+    <input type="number" id="gameTime" value="60" min="10" max="300">
+  </div>
+
+  <div id="controls">
+    <input type="file" id="fileInput" accept=".csv">
+    <select id="studentSelect">
+      <option value="">학생 이름 선택</option>
+    </select>
+    <button id="startBtn">게임 시작</button>
+  </div>
+
+  <div id="game" style="display:none;">
+    <div id="word"></div>
+    <input type="text" id="input" placeholder="여기에 입력..." disabled />
+    <div id="result"></div>
+    <div id="timer">남은 시간: 60초</div>
+  </div>
+
+  <div id="scoreboard">
+    <h3>학생 점수 기록 (등수 포함)</h3>
+    <button onclick="downloadCSV()">CSV 다운로드</button>
+    <table>
+      <thead>
+        <tr><th>등수</th><th>학생 이름</th><th>점수</th><th>총 시도</th></tr>
+      </thead>
+      <tbody id="scores"></tbody>
+    </table>
+  </div>
+
+  <script>
+    const words = [
+      "콜럼버스", "마젤란", "바스쿠 다 가마", "바르톨로메우 디아스", "코르테스",
+      "피사로", "루이 14세", "펠리페 2세", "엘리자베스 1세", "표트르 대제",
+      "볼테르", "몽테스키외", "루소", "크롬웰", "찰스 2세",
+      "제임스 2세", "메리", "윌리엄", "조지 워싱턴", "링컨",
+      "로베스피에르", "루이 16세", "나폴레옹", "메테르니히", "루이 필리프",
+      "샤를 10세", "가리발디", "카보우르", "비스마르크", "알렉산드르 2세",
+      "이달고 신부", "볼리바르", "산마르틴", "먼로", "투생 루베르튀르",
+      "애덤 스미스", "마르크스", "오언", "퀴리 부부", "멘델",
+      "뢴트겐", "제임스 와트", "스티븐슨", "풀턴", "다윈"
+    ];
+
+    let currentWord = "";
+    let score = 0;
+    let total = 0;
+    let timeLeft = 60;
+    let timer;
+    let currentStudent = "";
+
+    const scores = [];
+
+    function newWord() {
+      currentWord = words[Math.floor(Math.random() * words.length)];
+      document.getElementById("word").textContent = currentWord;
+      document.getElementById("input").value = "";
+    }
+
+    function updateScoreboard() {
+      const tbody = document.getElementById("scores");
+      tbody.innerHTML = "";
+      scores.sort((a, b) => b.score - a.score);
+      scores.forEach((s, index) => {
+        const row = document.createElement("tr");
+        let cls = '';
+        if(index === 0) cls = 'first';
+        else if(index === 1) cls = 'second';
+        else if(index === 2) cls = 'third';
+        row.className = cls;
+        row.innerHTML = `<td>${index+1}</td><td>${s.name}</td><td>${s.score}</td><td>${s.total}</td>`;
+        tbody.appendChild(row);
+      });
+    }
+
+    function startTimer() {
+      timeLeft = parseInt(document.getElementById("gameTime").value);
+      document.getElementById("timer").textContent = "남은 시간: " + timeLeft + "초";
+      timer = setInterval(() => {
+        timeLeft--;
+        document.getElementById("timer").textContent = "남은 시간: " + timeLeft + "초";
+        if (timeLeft <= 0) {
+          clearInterval(timer);
+          document.getElementById("input").disabled = true;
+          document.getElementById("result").textContent = `게임 종료! 최종 점수: ${score}/${total}`;
+          scores.push({ name: currentStudent, score: score, total: total });
+          updateScoreboard();
+        }
+      }, 1000);
+    }
+
+    document.getElementById("input").addEventListener("keydown", function(e) {
+      if (e.key === "Enter" && timeLeft > 0) {
+        total++;
+        if (this.value.trim() === currentWord) {
+          score++;
+          document.getElementById("result").textContent = "정답! 점수: " + score + "/" + total;
+        } else {
+          document.getElementById("result").textContent = "오답! 점수: " + score + "/" + total;
+        }
+        newWord();
+      }
+    });
+
+    function downloadCSV() {
+      let csv = "등수,학생 이름,점수,총 시도\n";
+      scores.forEach((s, index) => {
+        csv += `${index+1},${s.name},${s.score},${s.total}\n`;
+      });
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "scores.csv";
+      link.click();
+    }
+
+    document.getElementById("fileInput").addEventListener("change", function(e) {
+      const file = e.target.files[0];
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const lines = e.target.result.split(/\r?\n/);
+        const select = document.getElementById("studentSelect");
+        select.innerHTML = '<option value="">학생 이름 선택</option>';
+        lines.forEach(line => {
+          const name = line.trim();
+          if (name) {
+            const option = document.createElement("option");
+            option.value = name;
+            option.textContent = name;
+            select.appendChild(option);
+          }
+        });
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById("startBtn").addEventListener("click", () => {
+      const selected = document.getElementById("studentSelect").value;
+      if (!selected) {
+        alert("학생 이름을 선택하세요!");
+        return;
+      }
+      currentStudent = selected;
+      score = 0;
+      total = 0;
+      document.getElementById("game").style.display = "block";
+      document.getElementById("input").disabled = false;
+      document.getElementById("input").focus();
+      newWord();
+      startTimer();
+    });
+  </script>
+</body>
+</html>
